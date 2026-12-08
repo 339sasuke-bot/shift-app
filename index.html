@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>シフト提出アプリ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--tx:#222;--sub:#777;--bd:#e2e0d8;--ac:#2f8f6b;--acbg:#dff3ea;--no:#aaa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171816;--card:#232522;--tx:#eee;--sub:#999;--bd:#3a3d38;--ac:#4cc79a;--acbg:#1f3a2f;--no:#666}}
+:root[data-theme="dark"]{--bg:#171816;--card:#232522;--tx:#eee;--sub:#999;--bd:#3a3d38;--ac:#4cc79a;--acbg:#1f3a2f;--no:#666}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:15px;max-width:640px;margin:0 auto;padding:12px}
+h1{font-size:19px;margin:6px 0 10px}
+h2{font-size:15px;margin:14px 0 6px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;font-size:14px}
+.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+input,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit}
+.btn{width:100%;padding:13px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-size:16px;font-weight:600;margin-top:10px}
+.sub{color:var(--sub);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
+.wd{text-align:center;font-size:12px;color:var(--sub)}
+.day{aspect-ratio:1/1;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+.day small{font-size:11px;color:var(--sub)}
+.day.on{background:var(--acbg);border-color:var(--ac);font-weight:700}
+.day.on small{color:var(--ac)}
+.row{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--bd)}
+.row:first-of-type{border-top:0}
+.dl{width:52px;flex:none;font-weight:600}
+.sat{color:#3b7dd8}.sun{color:#d8453b}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{padding:5px 10px;border-radius:16px;border:1px solid var(--ac);background:var(--bg);color:var(--tx);font-size:13px}
+.chip.on{background:var(--ac);color:#fff}
+.chip.no{border:1px dashed var(--no);color:var(--no)}
+.ok{color:var(--ac);font-weight:600}
+.msg{max-width:85%;padding:8px 11px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);margin:6px 0;font-size:14px}
+.msg.me{margin-left:auto;background:var(--acbg);border-color:var(--ac)}
+.msg small{display:block;color:var(--sub);font-size:11px;margin-top:3px}
+select{padding:8px;font-size:14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.tbl{border-collapse:collapse;font-size:12px;width:100%}.tbl th,.tbl td{border:1px solid var(--bd);padding:3px 2px;text-align:center;min-width:28px}.tbl th:first-child{text-align:left;padding:3px 6px;white-space:nowrap}.tbl td.on{background:var(--acbg);font-weight:700}
+@page{size:landscape;margin:8mm}
+@media print{:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--card:#fff;--tx:#000;--sub:#555;--bd:#888;--acbg:#cfeedd;--ac:#1d6f4f}h1,.tabs,.noprint,.card:not(#pv){display:none!important}body{max-width:none;padding:0}#pv{border:0;padding:0}.tbl{font-size:9px}}
+.badge{background:#d8453b;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px}
+</style>
+</head>
+<body>
+<h1>📅 シフト提出アプリ</h1>
+<div id="app" class="sub">読み込み中…</div>
+<div class="noprint" style="text-align:center;margin:24px 0"><button class="chip" id="xfer">🔑 引き継ぎコード</button> <button class="chip" id="mlogin">店長ログイン</button></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,collection,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const MGR_PASS="shift1234"; // ←店長の合言葉。好きな文字に変えてください
+const firebaseConfig={apiKey:"AIzaSyB-lOVc24S3dVPtxPn0I-Pc7Do3Uds9llc",authDomain:"shift-app-3aa4c.firebaseapp.com",projectId:"shift-app-3aa4c",storageBucket:"shift-app-3aa4c.firebasestorage.app",messagingSenderId:"1032487243895",appId:"1:1032487243895:web:769ad4b31aecd42019b672"};
+const fs=getFirestore(initializeApp(firebaseConfig));
+const snapD=s=>({exists:s.exists(),data:()=>s.data()});
+const wDoc=r=>({get:async()=>snapD(await getDoc(r)),set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),onSnapshot:(n,e)=>onSnapshot(r,s=>n(snapD(s)),e)});
+const FB={doc:p=>wDoc(doc(fs,p)),collection:p=>({doc:k=>wDoc(doc(fs,p,k)),onSnapshot:(n,e)=>onSnapshot(collection(fs,p),s=>n({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}),e)})};
+const WD=["日","月","火","水","木","金","土"];
+let bulkS="",bulkE="",askS="",askE="";
+const TM=(()=>{const a=[];for(let m=360;m<=1440;m+=10)a.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));return a})();
+const topt=v=>'<option value="">指定なし</option>'+TM.map(t=>'<option'+(t===v?" selected":"")+">"+t+"</option>").join("");
+const tl=v=>v&&typeof v==="object"&&(v.s||v.e)?(v.s||"")+"〜"+(v.e||""):"";
+let db,user,me,isMgr=false,cfg=null,avail={},shifts={},oks={},tab="submit",draft=null,draftM="",note="",nameV="",unShift=null,shiftM="",loaded=false,err="",reqs={},cur=null,askDay="",msgT="";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function defMonth(){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+const month=()=>(cfg&&cfg.month)||defMonth();
+function days(m){const[y,mo]=m.split("-").map(Number);const n=new Date(y,mo,0).getDate();return Array.from({length:n},(_,i)=>m+"-"+String(i+1).padStart(2,"0"))}
+const dow=k=>new Date(k+"T00:00:00").getDay();
+const dnum=k=>+k.slice(8);
+const mlabel=m=>m.slice(0,4)+"年"+(+m.slice(5))+"月";
+const subs=()=>Object.entries(avail).filter(([,v])=>v&&v.month===month());
+const nm=id=>(avail[id]&&avail[id].name)||(reqs[id]&&reqs[id].name)||(members[id]&&members[id].name)||(oks[id]&&oks[id].name)||"名無し";
+
+function subShift(){
+  const m=month();if(m===shiftM)return;shiftM=m;if(unShift)unShift();
+  unShift=db.doc("shifts/"+m).onSnapshot(s=>{shifts=(s.exists&&s.data().a)||{};render()},()=>{});
+}
+async function init(){
+  try{
+    db=FB;
+    try{me=localStorage.getItem("myid");if(!me){me=Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>"abcdefghjkmnpqrstuvwxyz23456789"[x%31]).join("");localStorage.setItem("myid",me)}isMgr=localStorage.getItem("mgr")===MGR_PASS}catch(e){me="guest"+Date.now()}
+    try{const ps=await db.collection("data/users/"+me).doc("profile").get();if(ps.exists&&ps.data().name&&!nameV){nameV=ps.data().name;savedN=nameV}}catch(e){}
+    const t=setTimeout(()=>{if(!loaded){err="読み込みに時間がかかっています。ページを開き直してください。";render()}},10000);
+    db.doc("config/main").onSnapshot(s=>{cfg=s.exists?s.data():null;loaded=true;clearTimeout(t);subShift();render()},()=>{});
+    db.collection("avail").onSnapshot(s=>{avail={};s.docs.forEach(d=>avail[d.id]=d.data());loaded=true;render()},()=>{});
+    db.collection("okshifts").onSnapshot(s=>{oks={};s.docs.forEach(d=>oks[d.id]=d.data());render()},()=>{});
+    if(isMgr)db.collection("members").onSnapshot(s=>{members={};s.docs.forEach(d=>members[d.id]=d.data());render()},()=>{});
+    reg();
+    if(isMgr)db.collection("reqs").onSnapshot(s=>{reqs={};s.docs.forEach(d=>reqs[d.id]=d.data());render()},()=>{});
+    else db.doc("reqs/"+me).onSnapshot(s=>{reqs=s.exists?{[me]:s.data()}:{};render()},()=>{});
+    render();
+  }catch(e){$("#app").textContent="読み込みに失敗しました。"}
+}
+function render(){
+  const m=month();
+  if(draftM!==m){draftM=m;const a=avail[me];draft=(a&&a.month===m)?JSON.parse(JSON.stringify(a.days||{})):{};if(a){note=a.note||"";nameV=a.name||""}}
+  else if(draft&&!Object.keys(draft).length&&avail[me]&&avail[me].month===m&&!draft.__t){const a=avail[me];draft=JSON.parse(JSON.stringify(a.days||{}));note=a.note||"";nameV=a.name||""}
+  const ae=document.activeElement;if(ae&&ae.tagName==="INPUT"||ae&&ae.tagName==="TEXTAREA")return;
+  const un=isMgr?Object.values(reqs).reduce((a,r)=>a+unreadFor(r,"m"),0):unreadFor(reqs[me],"s");
+  const bd=un?' <span class="badge">'+un+'</span>':"";
+  let h='<div class="tabs"><button data-t="submit" class="'+(tab==="submit"?"on":"")+'">希望を出す</button><button data-t="view" class="'+(tab==="view"?"on":"")+'">確定シフト</button>'+(isMgr?'<button data-t="mgr" class="'+((tab==="mgr"||tab==="thread")?"on":"")+'">店長'+bd+'</button>':'<button data-t="talk" class="'+(tab==="talk"?"on":"")+'">相談'+bd+'</button>')+"</div>";
+  if(!isMgr&&tab!=="talk"){const p=pendingAsks(reqs[me]);if(p.length)h+='<div class="card" style="border-color:var(--ac)">📣 店長から：'+p.map(x=>esc(dl(x.day)+(tl(x)?" "+tl(x):""))).join("、")+' 出れませんか？<button class="btn" data-t="talk">返事をする</button></div>'}
+  if(!isMgr&&cfg&&cfg.deadline){let seen=dlSeenMem;try{seen=localStorage.getItem("dlseen")||seen}catch(e){}
+    if(String(cfg.deadlineAt)!==seen)h+='<div class="card" style="border-color:var(--ac)">📢 店長から：<b>シフト提出の期限が決まりました</b><br>'+esc(dlFull(cfg.deadline))+'まで（'+dlLeft(cfg.deadline)+'）<button class="btn" id="dlok">確認しました</button></div>'}
+  if(!isMgr&&cfg&&cfg.deadline&&!(avail[me]&&avail[me].month===month())&&dlN(cfg.deadline)<=1)h+='<div class="card" style="border-color:#d8453b">⏰ <b>【未提出】'+(dlN(cfg.deadline)<0?"提出期限を過ぎています":dlN(cfg.deadline)===0?"今日が提出期限です":"明日が提出期限です")+'</b><br>まだシフト希望が出ていません。<button class="btn" data-t="submit">希望を出す</button></div>';
+  if(err)h+='<div class="card sub">'+esc(err)+"</div>";
+  h+=tab==="submit"?vSubmit(m):tab==="view"?vView(m):tab==="talk"?'<div class="card"><b>💬 店長との相談</b>'+thread(me,"s")+"</div>":tab==="thread"?'<button class="chip" data-t="mgr">← 戻る</button><div class="card" style="margin-top:8px"><b>💬 '+esc(nm(cur))+"さん</b>"+thread(cur,"m")+"</div>":vMgr(m);
+  $("#app").innerHTML=h;
+  if(tab==="talk")markSeen(me,"s");if(tab==="thread"&&cur)markSeen(cur,"m");
+}
+function vSubmit(m){
+  const a=avail[me],done=a&&a.month===m;
+  const ds=days(m),off=dow(ds[0]);
+  let h='<div class="card"><b>'+mlabel(m)+'分</b>'+dlLine()+'<div class="sub">出られる日をタップして選んでください（緑＝出られる）</div>';
+  h+='<h2>お名前</h2><input id="nm" value="'+esc(nameV)+'" placeholder="例：田中">';
+  h+='<div class="grid">'+WD.map(w=>'<div class="wd">'+w+"</div>").join("")+(off?'<div style="grid-column:span '+off+'"></div>':"");
+  ds.forEach(k=>{h+='<button class="day'+(draft[k]?" on":"")+'" data-d="'+k+'">'+dnum(k)+"<small>"+(draft[k]?"○":"")+"</small></button>"});
+  h+="</div>";
+  const sel=ds.filter(k=>draft[k]);
+  if(sel.length){
+    h+='<h2>時間を選ぶ</h2><div class="sub">「指定なし」は終日いつでもOKの意味です。</div>';
+    h+='<div class="ok" style="margin:6px 0">⏱ 今の選択：'+sel.length+'日 / 合計 '+fh(sel.reduce((a,k)=>a+hrs(draft[k]),0))+'（時間を指定した日のみ）</div>';
+    h+='<div class="row" style="align-items:center"><div class="dl sub">まとめて</div><div class="chips"><select id="bs">'+topt(bulkS)+'</select>〜<select id="be">'+topt(bulkE)+'</select><button class="chip on" id="bulk">全部に適用</button></div></div>';
+    sel.forEach(k=>{const v=draft[k]||{};h+='<div class="row" style="align-items:center"><div class="dl">'+dl(k)+'</div><div class="chips"><select data-ts="'+k+'|s">'+topt(v.s)+'</select>〜<select data-ts="'+k+'|e">'+topt(v.e)+'</select>'+(hrs(v)?'<span class="ok">'+fh(hrs(v))+"</span>":"")+'</div></div>'});
+  }
+  h+='<h2>店長へひとこと（任意）</h2><textarea id="nt" rows="2" placeholder="例：18時以降なら大丈夫です">'+esc(note)+"</textarea>";
+  h+='<button class="btn" id="send">'+(done?"提出し直す":"提出する")+"</button>";
+  if(done)h+='<div class="sub ok" style="margin-top:8px">✓ 提出済み（'+Object.keys(a.days||{}).length+"日）。変更したらもう一度提出してください。</div>";
+  return h+"</div>";
+}
+function dayRows(m,fn){return days(m).map(k=>{const w=dow(k);return'<div class="row"><div class="dl '+(w===6?"sat":w===0?"sun":"")+'">'+dnum(k)+"日<br><small>"+WD[w]+"</small></div><div class=\"chips\">"+fn(k)+"</div></div>"}).join("")}
+function shiftT(id,k,m){const v=oks[id]&&oks[id].days&&oks[id].days[k];if(v&&typeof v==="object")return v;const a=avail[id];return a&&a.month===m&&a.days?a.days[k]:null}
+function askTime(t,s,e){return new Promise(r=>{const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:99;padding:20px";o.innerHTML='<div class="card" style="max-width:340px;margin:0"><div class="ct" style="white-space:pre-wrap"></div><div class="chips" style="margin-top:10px"><select id="ts">'+topt(s)+'</select>〜<select id="te">'+topt(e)+'</select></div><div class="sub" style="margin-top:4px">「指定なし」は終日の打診になります。</div><div class="chips" style="margin-top:12px;justify-content:flex-end"><button class="chip" id="cn">やめる</button><button class="chip on" id="cy">打診を送る</button></div></div>';o.querySelector(".ct").textContent=t;document.body.appendChild(o);const f=v=>{o.remove();r(v)};o.querySelector("#cn").onclick=()=>f(null);o.querySelector("#cy").onclick=()=>f({s:o.querySelector("#ts").value,e:o.querySelector("#te").value})})}
+function hrs(v){if(!v||typeof v!=="object"||!v.s||!v.e)return 0;const f=t=>{const p=t.split(":");return +p[0]*60+ +p[1]};const d=f(v.e)-f(v.s);return d>0?d:0}
+function fh(n){const h=Math.floor(n/60),m=n%60;return h+"時間"+(m?m+"分":"")}
+const okOn=(id,k)=>!!(oks[id]&&oks[id].days&&oks[id].days[k]);
+const sh=t=>t.replace(/(^|〜)0/g,"$1").replace(/:00/g,"").replace("〜","-");
+async function approve(dy,ak){const ref=db.doc("okshifts/"+me);let d={};try{const s=await ref.get();if(s.exists)d=s.data()}catch(e){}
+  try{await ref.set({name:nm(me),days:{...(d.days||{}),[dy]:ak?{s:ak.s||"",e:ak.e||""}:1}})}catch(e){err="承認を保存できませんでした";render()}}
+async function unOk(id,dy){const ref=db.doc("okshifts/"+id);try{const s=await ref.get();if(!s.exists)return;const d=s.data(),days={...(d.days||{})};delete days[dy];await ref.set({...d,days})}catch(e){err="外せませんでした";render()}}
+function xfer(){const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px";
+  o.innerHTML='<div class="card" style="max-width:360px;margin:0;width:100%"><b>🔑 引き継ぎコード</b><div class="sub" style="margin:6px 0">機種変更の前に、このコードをメモ（またはLINEの自分宛てに送信）してください。</div><div id="xc" style="word-break:break-all;font-size:18px;font-weight:700;padding:10px;border:1px dashed var(--bd);border-radius:8px;user-select:all"></div><h2>新しいスマホで引き継ぐ</h2><div class="sub">古いスマホのコードを入れてください。</div><input id="xi" placeholder="コードを入力" autocapitalize="off"><div id="xm" class="sub" style="color:#d8453b;margin-top:6px"></div><div class="chips" style="margin-top:12px;justify-content:flex-end"><button class="chip" id="xn">閉じる</button><button class="chip on" id="xy">このコードで引き継ぐ</button></div></div>';
+  o.querySelector("#xc").textContent=(me||"").replace(/(.{4})/g,"$1 ").trim();document.body.appendChild(o);
+  o.querySelector("#xn").onclick=()=>o.remove();
+  o.querySelector("#xy").onclick=async()=>{const m=o.querySelector("#xm"),v=o.querySelector("#xi").value.replace(/[\s\-]/g,"").toLowerCase();
+    if(!/^[a-z0-9]{8,64}$/.test(v)){m.textContent="コードの形が違います。もう一度確認してください。";return}
+    if(v===me){m.textContent="これはこのスマホのコードです。";return}
+    let ok=false;try{ok=(await db.doc("members/"+v).get()).exists||(await db.doc("avail/"+v).get()).exists}catch(e){}
+    if(!ok){m.textContent="このコードの記録が見つかりません。入力を確認してください。";return}
+    if(await cfm("このスマホを、このコードの人として使います。よろしいですか？")){try{localStorage.setItem("myid",v)}catch(e){}location.reload()}};}
+function cfm(t){return new Promise(r=>{const o=document.createElement("div");o.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:99;padding:20px";o.innerHTML='<div class="card" style="max-width:340px;margin:0"><div class="ct" style="white-space:pre-wrap"></div><div class="chips" style="margin-top:12px;justify-content:flex-end"><button class="chip" id="cn">やめる</button><button class="chip on" id="cy">OK</button></div></div>';o.querySelector(".ct").textContent=t;document.body.appendChild(o);const f=v=>{o.remove();r(v)};o.querySelector("#cn").onclick=()=>f(false);o.querySelector("#cy").onclick=()=>f(true)})}
+function vView(m){
+  const ds=days(m);
+  const ids=[...new Set([...Object.keys(oks).filter(id=>ds.some(k=>okOn(id,k))),...subs().map(x=>x[0])])];
+  let h='<div class="card" id="pv"><b>'+mlabel(m)+' シフト表</b><div class="sub noprint">本人が承認した分だけが入ります。</div><button class="chip on noprint" id="pdfb" style="margin-top:6px">📄 PDFで保存（印刷画面で「PDFに保存」を選びます）</button>';
+  if(!ids.length)return h+'<div class="sub" style="margin-top:8px">まだ確定していません。</div></div>';
+  const mine=ds.filter(k=>okOn(me,k)),mmin=mine.reduce((x,k)=>x+hrs(shiftT(me,k,m)),0);
+  if(mine.length)h+='<div class="ok noprint" style="margin-top:8px">あなたの出勤：'+mine.length+'日'+(mmin?' / 合計 '+fh(mmin):"")+'</div>';
+  h+='<div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th>名前</th>'+ds.map(k=>{const w=dow(k);return'<th class="'+(w===6?"sat":w===0?"sun":"")+'">'+dnum(k)+"<br><small>"+WD[w]+"</small></th>"}).join("")+"<th>計</th></tr></thead><tbody>";
+  ids.forEach(id=>{let c=0,mn=0;h+="<tr><th>"+esc(nm(id))+"</th>"+ds.map(k=>{if(!okOn(id,k))return"<td></td>";c++;const sv=shiftT(id,k,m),t=tl(sv);mn+=hrs(sv);return'<td class="on">○'+(t?"<br><small>"+esc(sh(t))+"</small>":"")+"</td>"}).join("")+"<td>"+c+"日"+(mn?"<br><small>"+fh(mn)+"</small>":"")+"</td></tr>"});
+  return h+"</tbody></table></div></div>";
+}
+function vMgr(m){
+  const S=subs();
+  let h=inbox(S)+'<div class="card"><b>対象の月</b><input type="month" id="mon" value="'+m+'"><div class="sub">変更するとスタッフの画面もこの月に切り替わります。</div><h2>提出期限</h2><input type="date" id="dl" value="'+((cfg&&cfg.deadline)||"")+'"><div class="sub">決めるとすぐ、全員の画面にお知らせが出ます。</div></div>';
+  h+='<div class="card"><b>提出状況：'+S.length+"人</b>";
+  h+=S.length?S.map(([id,v])=>'<div class="sub" style="margin-top:6px"><b style="color:var(--tx)">'+esc(v.name||"名無し")+"</b>："+Object.keys(v.days||{}).length+"日"+(v.note?" 💬"+esc(v.note):"")+"</div>").join(""):'<div class="sub">まだ誰も提出していません。</div>';
+  h+="</div>";
+  h+='<div class="card"><b>シフトを編集</b><div class="sub">名前をタップすると、その人に「出れませんか？」の打診が届きます。本人が承認するとシフトに入ります。（緑＝確定✓ / ⏳＝打診中 / 枠＝出られる人 / 点線＝希望なし）</div>';
+  h+=dayRows(m,k=>{return S.length?S.map(([id,v])=>{const on=okOn(id,k),pd=!on&&pendingAsks(reqs[id]).some(x=>x.day===k),ok=v.days&&v.days[k];return'<button class="chip '+(on?"on":ok?"":"no")+'" data-s="'+k+'|'+esc(id)+'"'+(pd?' style="border-style:dashed"':"")+'>'+esc(v.name||"名無し")+(on?" ✓":pd?" ⏳":"")+(ok&&tl(v.days[k])?"<br><small>"+esc(tl(v.days[k]))+"</small>":"")+"</button>"}).join(""):""});
+  return h+"</div>";
+}
+const dl=k=>(+k.slice(5,7))+"/"+dnum(k)+"("+WD[dow(k)]+")";
+let dlSeenMem="",members={};
+function reg(){if(isMgr||!db||!me)return;try{db.collection("members").doc(me).set({name:(nameV||"").trim()||"名前未登録",at:Date.now()}).catch(()=>{})}catch(e){}}
+const dlN=d=>Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateString()))/864e5);
+const dlFull=d=>(+d.slice(5,7))+"月"+(+d.slice(8))+"日("+WD[dow(d)]+")";
+function dlLeft(d){const n=Math.round((new Date(d+"T00:00:00")-new Date(new Date().toDateString()))/864e5);return n<0?"期限を過ぎています":n===0?"今日が期限です":"あと"+n+"日"}
+function dlLine(){if(!cfg||!cfg.deadline)return"";const t=dlLeft(cfg.deadline),over=t.indexOf("過ぎ")>=0;return'<div style="margin:4px 0;font-weight:600;color:'+(over?"#d8453b":"var(--ac)")+'">⏰ 提出期限：'+esc(dlFull(cfg.deadline))+'（'+t+'）</div>'}
+function unreadFor(r,who){if(!r||!r.msgs)return 0;const s=(who==="s"?r.seenS:r.seenM)||0;return r.msgs.filter(x=>x.by!==who&&x.at>s).length}
+function pendingAsks(r){const ms=(r&&r.msgs)||[];return ms.filter(x=>x.kind==="ask"&&!ms.some(y=>y.kind==="ans"&&y.day===x.day&&y.at>x.at))}
+async function addMsg(id,name,msg,who){
+  const ref=db.doc("reqs/"+id);let d={};try{const s=await ref.get();if(s.exists)d=s.data()}catch(e){}
+  const n={...d,name:d.name||name,msgs:(d.msgs||[]).concat([{...msg,by:who,at:Date.now()}])};n[who==="s"?"seenS":"seenM"]=Date.now();
+  try{await ref.set(n)}catch(e){err="送信できませんでした";render()}
+}
+async function delMsg(id,at,who){
+  const ref=db.doc("reqs/"+id);
+  try{const sn=await ref.get();if(!sn.exists)return;const d=sn.data();await ref.set({...d,msgs:(d.msgs||[]).filter(x=>!(x.by===who&&x.at===at))})}catch(e){err="取り消せませんでした";render()}
+}
+async function markSeen(id,who){const r=reqs[id];if(!r||!unreadFor(r,who))return;try{await db.doc("reqs/"+id).update({[who==="s"?"seenS":"seenM"]:Date.now()})}catch(e){}}
+function inbox(S){const ids=[...new Set([...S.map(x=>x[0]),...Object.keys(members),...Object.keys(reqs)])];const us=Object.keys(members).filter(id=>!S.some(x=>x[0]===id));const uh=us.length?'<div class="card" style="border-color:#d8453b"><b>⚠️ 未提出：'+us.length+'人</b><div class="chips" style="margin-top:8px">'+us.map(id=>'<button class="chip" data-o="'+esc(id)+'">'+esc(nm(id))+"</button>").join("")+'</div><div class="sub" style="margin-top:6px">タップすると、その人に催促メッセージを送れます。</div></div>':"";
+  return uh+'<div class="card"><b>💬 個別に相談・お願い</b><div class="sub">名前をタップすると「この日出れませんか？」の依頼やメッセージを送れます。</div><div class="chips" style="margin-top:8px">'+(ids.length?ids.map(id=>{const u=unreadFor(reqs[id],"m");return'<button class="chip" data-o="'+esc(id)+'">'+esc(nm(id))+(u?' <span class="badge">'+u+'</span>':"")+"</button>"}).join(""):'<span class="sub">提出した人がここに並びます。</span>')+"</div></div>"}
+function thread(id,who){
+  const r=reqs[id]||{},ms=r.msgs||[],pend=pendingAsks(r);
+  let h='<div style="margin-top:8px">'+(ms.length?ms.map(x=>{
+    let t;
+    if(x.kind==="ask")t="📣 "+esc(dl(x.day))+(tl(x)?" "+esc(tl(x)):"")+" 出れませんか？"+(who==="s"&&pend.includes(x)?'<div class="chips" style="margin-top:6px"><button class="chip on" data-a="ok|'+x.day+'">承認する</button><button class="chip" data-a="ng|'+x.day+'">むずかしいです</button></div>':"");
+    else if(x.kind==="ans")t=(x.text==="ok"?"✅ ":"🙅 ")+esc(dl(x.day))+(x.text==="ok"?" 承認（シフトに入りました）":" むずかしいです");
+    else t=esc(x.text);
+    return'<div class="msg'+(x.by===who?" me":"")+'">'+t+"<small>"+new Date(x.at).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+"</small>"+(x.by===who?'<button class="chip" data-del="'+x.at+'" style="margin-top:5px;font-size:11px;padding:2px 8px">取り消す</button>':"")+"</div>"}).join(""):'<div class="sub">まだメッセージはありません。</div>')+"</div>";
+  if(who==="m"){const ad=askDay||days(month())[0];
+    h+='<h2>この日に出れませんか？と送る</h2><select id="askd" style="width:100%;padding:10px;font-size:16px;border-radius:8px">'+days(month()).map(k=>'<option value="'+k+'"'+(k===ad?" selected":"")+">"+dl(k)+"</option>").join("")+'</select><div class="chips" style="margin-top:8px"><select id="ats">'+topt(askS)+'</select>〜<select id="ate">'+topt(askE)+'</select></div><div class="sub" style="margin-top:4px">時間は「指定なし」でも送れます（終日の打診）。</div><button class="btn" id="ask">📣 この日出れませんか？と送る</button>'}
+  h+='<h2>メッセージ</h2><textarea id="mt" rows="2" placeholder="メッセージを入力">'+esc(msgT)+'</textarea><button class="btn" id="msend">送信</button>';
+  if(who==="m")h+='<button class="chip" id="delp" style="margin-top:20px;color:#d8453b;border-color:#d8453b">🗑 この人を削除する</button>';
+  return h}
+document.addEventListener("input",e=>{if(e.target.id==="mt")msgT=e.target.value;if(e.target.id==="nm")nameV=e.target.value;if(e.target.id==="nt")note=e.target.value});
+let savedN="";
+function saveName(){const n=(nameV||"").trim();if(!n||n===savedN||!db||!me)return;savedN=n;try{db.collection("data/users/"+me).doc("profile").set({name:n}).catch(()=>{savedN=""})}catch(e){savedN=""}reg()}
+document.addEventListener("focusout",()=>{saveName();setTimeout(render,50)});
+document.addEventListener("change",async e=>{if(e.target.id==="dl"){try{await db.doc("config/main").set({month:month(),deadline:e.target.value,deadlineAt:Date.now()})}catch(x){err="期限を保存できませんでした";render()}}if(e.target.id==="askd"){askDay=e.target.value;const av=(avail[cur]&&avail[cur].days&&avail[cur].days[askDay])||{};askS=av.s||"";askE=av.e||"";render()}if(e.target.id==="ats")askS=e.target.value;if(e.target.id==="ate")askE=e.target.value;if(e.target.id==="bs")bulkS=e.target.value;if(e.target.id==="be")bulkE=e.target.value;if(e.target.dataset.ts){const[k,w]=e.target.dataset.ts.split("|");if(draft[k]){if(typeof draft[k]!=="object")draft[k]={s:"",e:""};draft[k][w]=e.target.value;draft.__t=1}}if(e.target.id==="mon"&&e.target.value){try{await db.doc("config/main").set({month:e.target.value})}catch(x){err="月を変更できませんでした";render()}}});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.del){if(!(await cfm("このメッセージを取り消しますか？")))return;const mg=tab==="thread";await delMsg(mg?cur:me,+b.dataset.del,mg?"m":"s");return}
+  if(b.id==="mlogin"){if(isMgr){localStorage.removeItem("mgr");location.reload();return}const p=prompt("店長の合言葉を入力してください");if(p===MGR_PASS){localStorage.setItem("mgr",p);location.reload()}else if(p!==null)alert("合言葉が違います");return}
+  if(b.id==="xfer"){xfer();return}
+  if(b.id==="pdfb"){window.print();return}
+  if(b.id==="delp"){const id=cur;if(!(await cfm(nm(id)+"さんの記録（希望・承認済みシフト・メッセージ・名簿）をすべて削除します。元に戻せません。よろしいですか？")))return;
+    let bad=0;for(const c of["members","avail","okshifts","reqs"]){try{await db.doc(c+"/"+id).delete()}catch(e){bad++}}
+    cur=null;tab="mgr";err=bad?"一部を削除できませんでした":"";render();return}
+  if(b.dataset.t){tab=b.dataset.t;render();return}
+  if(b.id==="dlok"){dlSeenMem=String(cfg.deadlineAt);try{localStorage.setItem("dlseen",dlSeenMem)}catch(e){}render();return}
+  if(b.id==="bulk"){Object.keys(draft).forEach(k=>{if(k!=="__t"&&draft[k])draft[k]={s:bulkS,e:bulkE}});draft.__t=1;render();return}
+  if(b.dataset.o){cur=b.dataset.o;tab="thread";askS="";askE="";askDay="";render();return}
+  if(b.dataset.a){const[an,dy]=b.dataset.a.split("|");const ak=pendingAsks(reqs[me]).find(x=>x.day===dy);await addMsg(me,nm(me),{kind:"ans",day:dy,text:an},"s");if(an==="ok")await approve(dy,ak);return}
+  if(b.id==="ask"){if(askS&&askE&&askS>=askE){err="終了時間が開始より前です";render();return}await addMsg(cur,nm(cur),{kind:"ask",day:askDay||days(month())[0],s:askS,e:askE},"m");return}
+  if(b.id==="msend"){const tx=msgT.trim();if(!tx)return;msgT="";const mg=tab==="thread";await addMsg(mg?cur:me,mg?nm(cur):nm(me),{kind:"chat",text:tx},mg?"m":"s");render();return}
+  if(b.dataset.d){const k=b.dataset.d;if(draft[k])delete draft[k];else draft[k]={s:"",e:""};draft.__t=1;render();return}
+  if(b.id==="send"){
+    const name=(nameV||"").trim();if(!name){err="お名前を入力してください";render();return}
+    err="";const d={...draft};delete d.__t;
+    const bad=Object.keys(d).find(k=>d[k]&&d[k].s&&d[k].e&&d[k].s>=d[k].e);if(bad){err=dl(bad)+"の終了時間が開始より前になっています";render();return}
+    try{await db.collection("avail").doc(me).set({name,month:month(),days:d,note:note||"",at:Date.now()});draft={...d};render()}catch(x){err="提出できませんでした。権限を確認してください。";render()}
+    return}
+  if(b.dataset.s){
+    const[k,id]=b.dataset.s.split("|");
+    if(okOn(id,k)){if(await cfm(nm(id)+"さんの "+dl(k)+" のシフトを外しますか？"))await unOk(id,k);return}
+    const pd=pendingAsks(reqs[id]).find(x=>x.day===k);
+    if(pd){if(await cfm("打診を取り消しますか？"))await delMsg(id,pd.at,"m");return}
+    const av=(avail[id]&&avail[id].days&&avail[id].days[k])||{};
+    const tt=await askTime(nm(id)+"さんに "+dl(k)+" の打診を送ります。\n何時から何時にしますか？（本人が承認するとシフトに入ります）",av.s||"",av.e||"");
+    if(tt){if(tt.s&&tt.e&&tt.s>=tt.e){err="終了時間が開始より前です";render();return}await addMsg(id,nm(id),{kind:"ask",day:k,s:tt.s,e:tt.e},"m")}
+    return
+  }
+});
+init();
+</script>
+</body>
+</html>
